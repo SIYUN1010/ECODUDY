@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ecodudy 플래너 V9</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght=400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #1c1c1e;
+            --border-color: #f2f2f7;
+            --card-bg: #fafafa;
+            --sub-text: #8e8e93;
+            --accent-color: #34c759;
+            --logo-gradient: linear-gradient(135deg, #7bcd41, #34c759);
+            --temp-color: #34c759;
+        }
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --text-color: #f2f2f7;
+            --border-color: #1c1c1e;
+            --card-bg: #1e1e1e;
+            --sub-text: #aaabab;
+            --accent-color: #30d158;
+            --logo-gradient: linear-gradient(135deg, #30d158, #589626);
+            --temp-color: #30d158;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; transition: background-color 0.15s, color 0.15s; }
+        body { background-color: var(--bg-color); color: var(--text-color); min-height: 100vh; display: flex; flex-direction: column; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; padding: 15px 40px; border-bottom: 1px solid var(--border-color); background: var(--bg-color); }
+        .logo-area { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .logo-text { font-size: 1.4rem; font-weight: 800; background: var(--logo-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        /* 🔥 실시간 클릭 피드백이 가능한 명언 박스 */
+        .quote-box { flex: 1; max-width: 450px; text-align: center; color: var(--sub-text); font-size: 0.9rem; font-weight: 600; padding: 6px; cursor: pointer; user-select: none; transition: transform 0.1s; }
+        .quote-box:active { transform: scale(0.98); }
+        
+        .nav-tabs { display: flex; gap: 6px; }
+        .tab-btn { background: transparent; color: var(--sub-text); border: none; padding: 8px 16px; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 0.95rem; }
+        .tab-btn.active { color: var(--text-color); background: var(--border-color); }
+        .dark-btn { background: none; border: none; color: var(--sub-text); font-size: 1.1rem; cursor: pointer; padding: 0 10px; }
+        
+        main { flex: 1; padding: 25px 40px; display: none; }
+        main.active { display: block; }
+        
+        .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 35px; }
+        
+        /* 📂 [신규] 메모 전용 대형 와이드 스플릿 컨트롤 레이아웃 */
+        .memo-split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 30px; transition: grid-template-columns 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .memo-split.sidebar-collapsed { grid-template-columns: 0fr 1fr; gap: 0px; }
+        
+        .left-sidebar-wrapper { overflow: hidden; transition: opacity 0.2s; opacity: 1; }
+        .memo-split.sidebar-collapsed .left-sidebar-wrapper { opacity: 0; pointer-events: none; }
+
+        .box { border-radius: 20px; padding: 25px; background: var(--bg-color); border: 1px solid var(--border-color); }
+        
+        /* 디데이 배너 */
+        .dday-section { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+        .dday-badge { background: var(--card-bg); border: 1px solid var(--border-color); padding: 6px 14px; border-radius: 30px; font-size: 0.85rem; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+        .dday-badge .d-count { color: #ff3b30; font-weight: 800; }
+        .dday-del { background: none; border: none; color: var(--sub-text); cursor: pointer; font-size: 0.8rem; }
+        
+        /* 달력 */
+        .calendar-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .cal-btn { background: none; border: none; color: var(--text-color); font-size: 1.1rem; cursor: pointer; padding: 5px 10px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+        .day-label { font-weight: 600; font-size: 0.85rem; color: var(--sub-text); padding-bottom: 10px; }
+        
+        .cal-day { border-radius: 12px; min-height: 105px; padding: 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; font-size: 0.85rem; position: relative; background: var(--bg-color); border: 1px solid transparent; }
+        .cal-day:hover { background: var(--card-bg); }
+        .cal-day.today { background: var(--border-color); font-weight: bold; }
+        .cal-day.active-day { border: 1px solid var(--text-color); }
+        .cal-day.empty { cursor: default; }
+        .cal-day.empty:hover { background: none; }
+        .cal-day-number { font-weight: 600; margin-bottom: 4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
+        
+        .cal-task-list { width: 100%; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+        .cal-task-item { font-size: 0.68rem; padding: 1.5px 5px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%; font-weight: 500; }
+        
+        /* 폴더 공통 UI */
+        .folder-card { margin-bottom: 25px; }
+        .folder-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .folder-title-group { display: flex; align-items: center; gap: 8px; }
+        .folder-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .folder-title { font-weight: 700; font-size: 1.05rem; }
+        
+        .folder-color-picker { width: 20px; height: 20px; border: none; border-radius: 50%; cursor: pointer; background: transparent; overflow: hidden; }
+        .folder-color-picker::-webkit-color-swatch { border: none; border-radius: 50%; }
+        
+        /* 투두 아이템 */
+        .subtask-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px; border-radius: 10px; margin-bottom: 4px; background: var(--bg-color); cursor: grab; }
+        .subtask-item:active { cursor: grabbing; background: var(--card-bg); }
+        .subtask-item.dragging { opacity: 0.5; border: 1px dashed var(--sub-text); }
+        .subtask-left { display: flex; align-items: center; gap: 12px; }
+        
+        .tm-checkbox { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--f-color); cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; background: transparent; transition: all 0.2s; }
+        .tm-checkbox.checked { background-color: var(--f-color); }
+        .tm-checkbox::after { content: '✓'; color: #fff; font-size: 0.75rem; font-weight: bold; display: none; }
+        .tm-checkbox.checked::after { display: block; }
+        
+        .subtask-text { font-size: 0.95rem; color: var(--text-color); font-weight: 500; }
+        .subtask-text.done { color: var(--sub-text); text-decoration: line-through; opacity: 0.6; }
+        
+        .input-group { display: flex; gap: 8px; margin-top: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; }
+        .input-group input[type="text"] { flex: 1; padding: 6px; border: none; background: transparent; color: var(--text-color); outline: none; font-size: 0.9rem; }
+        .input-group button { background: none; border: none; color: var(--sub-text); cursor: pointer; font-size: 1.1rem; padding: 0 5px; }
+        
+        .top-folder-creator { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; background: var(--card-bg); padding: 10px 15px; border-radius: 12px; }
+        .top-folder-creator input[type="text"] { flex: 1; border: none; background: transparent; outline: none; font-size: 0.9rem; color: var(--text-color); }
+        .top-folder-creator input[type="color"] { width: 28px; height: 28px; border: none; border-radius: 50%; cursor: pointer; background: transparent; }
+        .top-folder-creator input[type="color"]::-webkit-color-swatch { border-radius: 50%; border: 1px solid #ddd; }
+        .top-folder-creator button { background: var(--text-color); color: var(--bg-color); border: none; padding: 6px 14px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.85rem; }
+        
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--temp-color); }
+        .temp-picker-circle { width: 22px; height: 22px; border: none; border-radius: 50%; cursor: pointer; background: transparent; overflow: hidden; }
+        .temp-picker-circle::-webkit-color-swatch { border: none; border-radius: 50%; }
+        textarea { width: 100%; min-height: 100px; padding: 12px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color); resize: none; outline: none; margin-top: 10px; font-size: 0.9rem; }
+
+        /* 노트북 파일틀 박스 */
+        .memo-folder-box { border-radius: 16px; padding: 18px; background: var(--card-bg); border: 1px solid var(--border-color); margin-bottom: 18px; border-top: 6px solid var(--f-color, #34c759); transition: border-top-color 0.2s; }
+        
+        /* ✍️ [피드백 적용] 제목만 깔끔하게 노출되는 미니멀 세부노트 디자인 */
+        .memo-nested-item { padding: 11px 14px; border-radius: 10px; background: var(--bg-color); border: 1px solid var(--border-color); margin-top: 7px; cursor: pointer; transition: all 0.15s; }
+        .memo-nested-item:hover { background: var(--border-color); }
+        .memo-nested-item.active-memo { border-color: var(--text-color); background: var(--bg-color); box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
+        .memo-nested-title { font-size: 0.9rem; font-weight: 600; color: var(--text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        /* 상단 토글 버튼 감성 스펙 */
+        .toggle-sidebar-btn { background: var(--border-color); color: var(--text-color); border: none; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+        .toggle-sidebar-btn:hover { background: var(--text-color); color: var(--bg-color); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area" onclick="location.reload();">
+            <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="50" cy="52" rx="43" ry="38" fill="#7bcd41" />
+                <ellipse cx="32" cy="88" rx="10" ry="6" fill="#6bad35" />
+                <ellipse cx="68" cy="88" rx="10" ry="6" fill="#6bad35" />
+                <circle cx="30" cy="46" r="5" fill="#1c1c1e" />
+                <circle cx="70" cy="46" r="5" fill="#1c1c1e" />
+                <circle cx="18" cy="56" r="7" fill="#ff8b94" opacity="0.6" />
+                <circle cx="82" cy="56" r="7" fill="#ff8b94" opacity="0.6" />
+                <rect x="34" y="50" width="32" height="18" rx="9" fill="#7bcd41" stroke="#589626" stroke-width="4" />
+                <line x1="40" y1="59" x2="60" y2="59" stroke="#589626" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <span class="logo-text">ecodudy</span>
+        </div>
+        <!-- 🔥 [복구 완료] 클릭 시 실시간 강제 변환 엔진 탑재한 명언 컴포넌트 -->
+        <div class="quote-box" id="random-quote" onclick="rotateQuote()">✨ 명언 로딩 엔진 가동 중...</div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="changeTab('todo')">투두</button>
+            <button class="tab-btn" onclick="changeTab('memo')">메모</button>
+            <button class="tab-btn" onclick="changeTab('economy')">경제 스크랩</button>
+        </div>
+        <button class="dark-btn" onclick="toggleDarkMode()">🌓</button>
+    </header>
+
+    <!-- 1. TO-DO 탭 -->
+    <main id="tab-todo" class="active">
+        <div class="dday-section">
+            <div style="display: flex; gap: 8px; align-items: center; margin-right: 15px;">
+                <input type="text" id="dday-name" placeholder="디데이 목표" style="padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.8rem; outline: none; background: var(--card-bg); color: var(--text-color);">
+                <input type="date" id="dday-target" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.8rem; outline: none; background: var(--card-bg); color: var(--text-color);">
+                <button onclick="addDDay()" style="padding: 4px 10px; background: var(--text-color); color: var(--bg-color); border: none; border-radius: 6px; font-size: 0.8rem; font-weight: bold; cursor: pointer;">추가</button>
+            </div>
+            <div id="dday-wrapper" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+        </div>
+
+        <div class="split">
+            <div class="box">
+                <div class="calendar-controls">
+                    <button class="cal-btn" onclick="moveMonth(-1)">◀</button>
+                    <h3 id="calendar-title" style="font-weight: 700; font-size: 1.1rem;"></h3>
+                    <button class="cal-btn" onclick="moveMonth(1)">▶</button>
+                </div>
+                <div class="calendar-grid" id="calendar-container"></div>
+            </div>
+
+            <div>
+                <div class="box" style="margin-bottom: 25px;">
+                    <h3 id="todo-date-title" style="margin-bottom: 15px; font-weight: 700;">📝 오늘 할 일</h3>
+                    <div class="top-folder-creator">
+                        <input type="text" id="new-folder-title" placeholder="새 카테고리 이름 입력...">
+                        <input type="color" id="new-folder-color" value="#34c759">
+                        <button onclick="addFolder()">폴더 추가</button>
+                    </div>
+                    <div class="folder-container" id="folders-wrapper"></div>
+                </div>
+
+                <div class="box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <h3 style="font-size: 1rem; font-weight: 700;">✍️ 피드백 & 감정</h3>
+                        <div style="display: flex; align-items: center; gap: 5px;">
+                            <input type="color" id="temp-color-picker" class="temp-picker-circle" value="#34c759" onchange="changeTempColor(this.value)">
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <input type="text" id="diary-emoji" style="width: 45px; padding: 4px; text-align: center; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color);" value="😐" maxlength="5" oninput="saveCurrentDayData(); renderCalendar();">
+                        <input type="range" id="diary-temp" min="0" max="100" value="75" style="flex:1;" oninput="saveCurrentDayData()">
+                    </div>
+                    <textarea id="diary-contents" placeholder="오늘 공부 흐름이나 반성을 편하게 기록하세요." oninput="saveCurrentDayData()"></textarea>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 2. 📂 MEMO 탭 - 사이드바 전체 접기 및 미니멀 타이틀 연동 버전 -->
+    <main id="tab-memo">
+        <div class="memo-split" id="memo-layout-frame">
+            
+            <!-- 왼쪽 파트: 큰 파일 틀 보관함 대기 존 -->
+            <div class="left-sidebar-wrapper">
+                <div class="box" style="display: flex; flex-direction: column; gap: 15px; height: calc(100vh - 120px); overflow-y: auto;">
+                    <h3 style="font-weight: 800; font-size: 1.1rem;">📂 노트북 파일 보관함</h3>
+                    
+                    <div class="top-folder-creator" style="margin-bottom: 5px; padding: 8px 12px;">
+                        <input type="text" id="new-memo-folder-title" placeholder="새 파일함 틀 이름...">
+                        <input type="color" id="new-memo-folder-color" value="#34c759">
+                        <button onclick="addMemoFolder()">파일틀 생성</button>
+                    </div>
+
+                    <input type="text" id="memo-search" placeholder="전체 메모 검색..." oninput="renderMemoStructure()" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color); outline: none; font-size: 0.85rem;">
+                    
+                    <div id="memo-structure-container"></div>
+                </div>
+            </div>
+            
+            <!-- 오른쪽 파트: 접었을 때 대화면 확장이 지원되는 에디터 -->
+            <div class="box" id="memo-editor-block" style="display: flex; flex-direction: column; height: calc(100vh - 120px);">
+                <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                    
+                    <!-- 📦 [피드백 핵심] 사이드바 접었다 폈다 제어하는 시윤 전용 컨트롤 스위치 -->
+                    <button class="toggle-sidebar-btn" onclick="toggleMemoSidebar()">
+                        <span id="toggle-icon">◀</span> <span id="toggle-text">보관함 접기</span>
+                    </button>
+                    
+                    <input type="color" id="edit-memo-color" class="folder-color-picker" style="width:24px; height:24px;" onchange="updateActiveFolderColor(this.value)">
+                    <input type="text" id="edit-memo-title" placeholder="제목을 적어주세요" oninput="updateMemoTitle(this.value)" style="font-size: 1.3rem; font-weight: 800; border: none; background: transparent; color: var(--text-color); outline: none; flex: 1;">
+                    <button onclick="deleteMemo()" style="background: none; border: none; color: #ff3b30; cursor: pointer; font-size: 0.85rem; font-weight: 600;">삭제</button>
+                </div>
+                <div style="font-size: 0.75rem; color: var(--sub-text); margin-bottom: 15px;" id="edit-memo-date">-</div>
+                <textarea id="edit-memo-body" placeholder="여기에 세부 내용을 자유롭게 채워 넣으세요..." oninput="updateMemoBody(this.value)" style="flex: 1; border: none; background: transparent; padding: 0; margin: 0; font-size: 0.95rem; line-height: 1.6; resize: none; outline: none;"></textarea>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- 3. 경제 스크랩 탭 -->
+    <main id="tab-economy">
+        <div class="box">
+            <h2 style="font-weight: 800;">📰 매일경제 스크랩 노트</h2>
+            <div style="margin-top: 20px; padding: 20px; background: var(--card-bg); border-radius: 16px; border:1px solid var(--border-color);">
+                <h3 style="color: #007aff; font-size:1rem;">[오늘의 경제 브리핑] 기회비용 (Opportunity Cost)</h3>
+                <p style="margin-top: 10px; font-size:0.9rem; line-height: 1.6; color: var(--text-color);">무언가를 선택함으로써 포기해야 하는 대안 중 가장 가치가 큰 한 가지를 뜻합니다.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 🔮 [복구 완료] 자가 순환 구동용 치열한 동기부여 명언 데이터셋
+        const studyQuotes = [
+            "성적 빠르게 올리는 방법 = 상상 그 이상으로 치열하게 공부하기 🔥",
+            "오늘 할 일을 내일로 미루면, 내일의 내가 피눈물을 흘린다.",
+            "너가 눈 감고 포기하는 이 순간, 다른 경쟁자는 플래너를 채운다.",
+            "결과는 결코 시윤이 너의 치열했던 과정을 배신하지 않는다.",
+            "무조건 된다. 의심을 지우고 압도적인 양으로 밀어붙여라.",
+            "지금 잠을 자면 꿈을 꾸지만, 지금 공부하면 꿈을 이룬다."
+        ];
+
+        let storageData = JSON.parse(localStorage.getItem('ecodudy_v7_data')) || {};
+        let ddayList = JSON.parse(localStorage.getItem('ecodudy_v7_ddays')) || [];
+        
+        let memoData = JSON.parse(localStorage.getItem('ecodudy_v9_memo_folders')) || {
+            "💡 오답노트 보관 파일": {
+                color: "#5856d6",
+                memos: [
+                    { id: 101, title: "수학 킬러 최고차항 부호오류", body: "미적분 풀 때 계수 부호조건 빼먹지 말자 제발", date: "2026.06.07" }
+                ]
+            },
+            "🌱 아이디어 스크랩 파일": {
+                color: "#34c759",
+                memos: [
+                    { id: 102, title: "ecodudy 차기 기능 구상", body: "노트북 구조의 메모 탭 탑재 완료! 반응 최고다.", date: "2026.06.07" }
+                ]
+            }
+        };
+
+        let activeFolderName = Object.keys(memoData)[0] || null;
+        let activeMemoId = (activeFolderName && memoData[activeFolderName].memos.length > 0) ? memoData[activeFolderName].memos[0].id : null;
+
+        let today = new Date();
+        let currentYear = today.getFullYear();
+        let currentMonth = today.getMonth(); 
+        let selectedDateStr = formatDate(today); 
+        let draggedItemInfo = null;
+
+        window.onload = function() {
+            // 명언 즉시 렌더링 엔진 가동
+            rotateQuote();
+            // 7초마다 스스로 변경되는 타이머 설정
+            setInterval(rotateQuote, 7000);
+
+            initDayData(selectedDateStr);
+            renderCalendar();
+            loadDayData(selectedDateStr);
+            renderDDays();
+            
+            renderMemoStructure();
+            loadActiveMemo();
+        };
+
+        // ✍️ 명언 순환 코어 제어 장치
+        function rotateQuote() {
+            const randomIdx = Math.floor(Math.random() * studyQuotes.length);
+            document.getElementById('random-quote').innerText = studyQuotes[randomIdx];
+        }
+
+        // 📦 [신규 기능 개발] 파일 보관함 전체 사이드바 폴딩 차단/개방 함수
+        function toggleMemoSidebar() {
+            const frame = document.getElementById('memo-layout-frame');
+            const icon = document.getElementById('toggle-icon');
+            const text = document.getElementById('toggle-text');
+            
+            frame.classList.toggle('sidebar-collapsed');
+            
+            if(frame.classList.contains('sidebar-collapsed')) {
+                icon.innerText = "▶";
+                text.innerText = "보관함 열기";
+            } else {
+                icon.innerText = "◀";
+                text.innerText = "보관함 접기";
+            }
+        }
+
+        function changeTab(tabId) {
+            document.querySelectorAll('main').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function toggleDarkMode() {
+            const current = document.documentElement.getAttribute('data-theme');
+            document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+        }
+
+        function initDayData(dateStr) {
+            if (!storageData[dateStr]) {
+                storageData[dateStr] = {
+                    emoji: "😐", temp: 75, diary: "", tempColor: "#34c759",
+                    folders: {
+                        "국어": { color: "#ff2d55", tasks: [{ text: "독서 비문학 3지문 풀기", done: false }] },
+                        "수학": { color: "#5856d6", tasks: [{ text: "쎈 수학 오답노트 정리", done: true }] }
+                    }
+                };
+            }
+        }
+
+        // --- 투두 로직 ---
+        function renderCalendar() {
+            const container = document.getElementById('calendar-container');
+            const title = document.getElementById('calendar-title');
+            container.innerHTML = ''; title.innerText = `${currentYear}년 ${currentMonth + 1}월`;
+            const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+            weekdays.forEach(w => { container.innerHTML += `<div class="day-label">${w}</div>`; });
+            const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+            const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+            for (let i = 0; i < firstDayIndex; i++) { container.innerHTML += `<div class="cal-day empty"></div>`; }
+            for (let day = 1; day <= totalDays; day++) {
+                const dateLoopStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                let todayClass = (formatDate(today) === dateLoopStr) ? 'today' : '';
+                let activeClass = (selectedDateStr === dateLoopStr) ? 'active-day' : '';
+                let dayEmoji = storageData[dateLoopStr] ? storageData[dateLoopStr].emoji || "" : "";
+                let tasksHtml = '<div class="cal-task-list">';
+                if (storageData[dateLoopStr]) {
+                    const folders = storageData[dateLoopStr].folders || {};
+                    Object.keys(folders).forEach(fName => {
+                        const folder = folders[fName]; const color = folder.color || '#34c759';
+                        (folder.tasks || []).forEach(task => {
+                            let doneStyle = task.done ? 'text-decoration: line-through; opacity: 0.3;' : '';
+                            tasksHtml += `<div class="cal-task-item" style="background-color: ${color}12; color: ${color}; border-left: 2px solid ${color}; ${doneStyle}">${task.text}</div>`;
+                        });
+                    });
+                }
+                tasksHtml += '</div>';
+                container.innerHTML += `<div class="cal-day ${todayClass} ${activeClass}" onclick="clickDate('${dateLoopStr}')"><div class="cal-day-number">${day} <span style="font-size:0.7rem; margin-left:3px;">${dayEmoji}</span></div>${tasksHtml}</div>`;
+            }
+        }
+        function moveMonth(dir) { currentMonth += dir; if (currentMonth > 11) { currentMonth = 0; currentYear++; } if (currentMonth < 0) { currentMonth = 11; currentYear--; } renderCalendar(); }
+        function clickDate(dateStr) { selectedDateStr = dateStr; initDayData(selectedDateStr); renderCalendar(); loadDayData(dateStr); }
+        function loadDayData(dateStr) {
+            const data = storageData[dateStr];
+            document.getElementById('todo-date-title').innerText = `📝 ${parseInt(dateStr.split('-')[1])}월 ${parseInt(dateStr.split('-')[2])}일 할 일`;
+            document.getElementById('diary-emoji').value = data.emoji || "😐"; document.getElementById('diary-temp').value = data.temp || 75; document.getElementById('diary-contents').value = data.diary || "";
+            const savedColor = data.tempColor || "#34c759"; document.getElementById('temp-color-picker').value = savedColor; document.documentElement.style.setProperty('--temp-color', savedColor); renderFolders();
+        }
+        function saveCurrentDayData() { if(!storageData[selectedDateStr]) return; storageData[selectedDateStr].emoji = document.getElementById('diary-emoji').value; storageData[selectedDateStr].temp = parseInt(document.getElementById('diary-temp').value); storageData[selectedDateStr].diary = document.getElementById('diary-contents').value; localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); }
+        function changeTempColor(newColor) { if(storageData[selectedDateStr]) { storageData[selectedDateStr].tempColor = newColor; document.documentElement.style.setProperty('--temp-color', newColor); localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); } }
+        function renderFolders() {
+            const wrapper = document.getElementById('folders-wrapper'); wrapper.innerHTML = ''; const folders = storageData[selectedDateStr].folders || {};
+            Object.keys(folders).forEach(folderName => {
+                const folder = folders[folderName]; const color = folder.color || '#34c759'; let subtasksHtml = '';
+                (folder.tasks || []).forEach((task, index) => {
+                    let checkedClass = task.done ? 'checked' : ''; let doneTextClass = task.done ? 'done' : '';
+                    subtasksHtml += `<div class="subtask-item" draggable="true" ondragstart="handleDragStart(event, '${folderName}', ${index})" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '${folderName}', ${index})" ondragend="handleDragEnd(event)"><div class="subtask-left"><div class="tm-checkbox ${checkedClass}" style="--f-color: ${color};" onclick="toggleSubtask('${folderName}', ${index})"></div><span class="subtask-text ${doneTextClass}">${task.text}</span></div><button class="del-btn" onclick="deleteSubtask('${folderName}', ${index})">✕</button></div>`;
+                });
+                wrapper.innerHTML += `<div class="folder-card"><div class="folder-header"><div class="folder-title-group"><span class="folder-dot" style="background-color: ${color};"></span><span class="folder-title">${folderName}</span><input type="color" class="folder-color-picker" value="${color}" onchange="changeFolderColor('${folderName}', this.value)"></div><button onclick="deleteFolder('${folderName}')" style="background:none; border:none; color:var(--sub-text); font-size:0.8rem; cursor:pointer;">삭제</button></div><div class="subtasks-list">${subtasksHtml || '<p style="font-size:0.85rem; color:var(--sub-text); padding:5px 8px;">비어있음</p>'}</div><div class="input-group"><input type="text" id="input-${folderName}" placeholder="할 일 추가..." onkeypress="if(event.key === 'Enter') addSubtask('${folderName}')"><button onclick="addSubtask('${folderName}')">＋</button></div></div>`;
+            });
+        }
+        function changeFolderColor(folderName, newColor) { if(storageData[selectedDateStr].folders[folderName]) { storageData[selectedDateStr].folders[folderName].color = newColor; localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); renderFolders(); renderCalendar(); } }
+        function handleDragStart(e, folderName, index) { draggedItemInfo = { folderName, index }; e.currentTarget.classList.add('dragging'); }
+        function handleDragOver(e) { e.preventDefault(); }
+        function handleDrop(e, targetFolder, targetIndex) { e.preventDefault(); if (!draggedItemInfo) return; if (draggedItemInfo.folderName === targetFolder) { const tasks = storageData[selectedDateStr].folders[targetFolder].tasks; const movingItem = tasks.splice(draggedItemInfo.index, 1)[0]; tasks.splice(targetIndex, 0, movingItem); localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); renderFolders(); renderCalendar(); } }
+        function handleDragEnd(e) { e.currentTarget.classList.remove('dragging'); draggedItemInfo = null; }
+        function addFolder() { const input = document.getElementById('new-folder-title'); const colorInput = document.getElementById('new-folder-color'); const name = input.value.trim(); if(!name) return; if(storageData[selectedDateStr].folders[name]) return alert('중복 카테고리'); storageData[selectedDateStr].folders[name] = { color: colorInput.value, tasks: [] }; localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); input.value = ''; renderFolders(); renderCalendar(); }
+        function deleteFolder(name) { if(confirm(`'${name}' 삭제?`)) { delete storageData[selectedDateStr].folders[name]; localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); renderFolders(); renderCalendar(); } }
+        function addSubtask(folderName) { const input = document.getElementById(`input-${folderName}`); const text = input.value.trim(); if(!text) return; storageData[selectedDateStr].folders[folderName].tasks.push({ text: text, done: false }); localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); input.value = ''; renderFolders(); renderCalendar(); }
+        function toggleSubtask(folderName, index) { storageData[selectedDateStr].folders[folderName].tasks[index].done = !storageData[selectedDateStr].folders[folderName].tasks[index].done; localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); renderFolders(); renderCalendar(); }
+        function deleteSubtask(folderName, index) { storageData[selectedDateStr].folders[folderName].tasks.splice(index, 1); localStorage.setItem('ecodudy_v7_data', JSON.stringify(storageData)); renderFolders(); renderCalendar(); }
+        function renderDDays() { const wrapper = document.getElementById('dday-wrapper'); wrapper.innerHTML = ''; ddayList.forEach((item, index) => { const target = new Date(item.date + "T00:00:00"); const todayZero = new Date(today.getFullYear(), today.getMonth(), today.getDate()); const diffTime = target - todayZero; const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); let dDayText = diffDays === 0 ? "D-Day🔥" : (diffDays > 0 ? `D-${diffDays}` : `D+${Math.abs(diffDays)}`); wrapper.innerHTML += `<div class="dday-badge"><span>${item.title}</span><span class="d-count">${dDayText}</span><button class="dday-del" onclick="deleteDDay(${index})">×</button></div>`; }); }
+        function addDDay() { const titleInput = document.getElementById('dday-name'); const dateInput = document.getElementById('dday-target'); if(!titleInput.value.trim() || !dateInput.value) return alert('목표와 날짜 기입 필수'); ddayList.push({ title: titleInput.value.trim(), date: dateInput.value }); localStorage.setItem('ecodudy_v7_ddays', JSON.stringify(ddayList)); titleInput.value = ''; dateInput.value = ''; renderDDays(); }
+        function deleteDDay(index) { ddayList.splice(index, 1); localStorage.setItem('ecodudy_v7_ddays', JSON.stringify(ddayList)); renderDDays(); }
+
+        // =========================================================================
+        // 📂 메모 기능 제어 장치
+        // =========================================================================
+        
+        function renderMemoStructure() {
+            const container = document.getElementById('memo-structure-container');
+            const keyword = document.getElementById('memo-search').value.toLowerCase();
+            container.innerHTML = '';
+
+            Object.keys(memoData).forEach(folderName => {
+                const folder = memoData[folderName];
+                const folderColor = folder.color || '#34c759';
+                
+                const matchedMemos = folder.memos.filter(memo => 
+                    memo.title.toLowerCase().includes(keyword) || 
+                    memo.body.toLowerCase().includes(keyword)
+                );
+
+                if (keyword === "" || matchedMemos.length > 0) {
+                    let memosHtml = '';
+                    
+                    matchedMemos.forEach(memo => {
+                        const isActive = memo.id === activeMemoId ? 'active-memo' : '';
+                        
+                        // ✍️ [피드백 반영] 세부내용 프리뷰(Snippet) 삭제하고 순수 '제목만' 노출
+                        memosHtml += `
+                            <div class="memo-nested-item ${isActive}" onclick="selectMemo('${folderName}', ${memo.id})">
+                                <div class="memo-nested-title">${memo.title || '제목 없는 메모'}</div>
+                            </div>
+                        `;
+                    });
+
+                    container.innerHTML += `
+                        <div class="memo-folder-box" style="--f-color: ${folderColor};">
+                            <div class="folder-header">
+                                <div class="folder-title-group">
+                                    <span class="folder-dot" style="background-color: ${folderColor};"></span>
+                                    <span class="folder-title" style="font-size:0.95rem;">${folderName}</span>
+                                    <input type="color" class="folder-color-picker" value="${folderColor}" onchange="updateFolderColorDirect('${folderName}', this.value)">
+                                </div>
+                                <div style="display:flex; gap:8px;">
+                                    <button onclick="addMemoToFolder('${folderName}')" style="background:none; border:none; color:var(--text-color); font-size:0.75rem; font-weight:bold; cursor:pointer;">+ 메모추가</button>
+                                    <button onclick="deleteMemoFolder('${folderName}')" style="background:none; border:none; color:var(--sub-text); font-size:0.75rem; cursor:pointer;">삭제</button>
+                                </div>
+                            </div>
+                            <div class="memo-list-inside">${memosHtml || '<p style="font-size:0.8rem; color:var(--sub-text); padding:5px 0;">세부 메모가 없습니다.</p>'}</div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function addMemoFolder() {
+            const input = document.getElementById('new-memo-folder-title');
+            const colorInput = document.getElementById('new-memo-folder-color');
+            const name = input.value.trim(); if(!name) return;
+            if(memoData[name]) return alert('이미 존재하는 파일 보관함 이름입니다.');
+            
+            memoData[name] = { color: colorInput.value, memos: [] };
+            activeFolderName = name;
+            saveMemos();
+            input.value = '';
+            renderMemoStructure();
+        }
+
+        function addMemoToFolder(folderName) {
+            const rightNow = new Date();
+            const dateStr = `${rightNow.getFullYear()}.${String(rightNow.getMonth()+1).padStart(2,'0')}.${String(rightNow.getDate()).padStart(2,'0')}`;
+            const newId = Date.now();
+            
+            const newMemo = { id: newId, title: "📝 파일 안의 새 세부메모", body: "", date: dateStr };
+            memoData[folderName].memos.unshift(newMemo);
+            activeFolderName = folderName;
+            activeMemoId = newId;
+            saveMemos();
+            renderMemoStructure();
+            loadActiveMemo();
+        }
+
+        function selectMemo(folderName, memoId) {
+            activeFolderName = folderName;
+            activeMemoId = memoId;
+            renderMemoStructure();
+            loadActiveMemo();
+        }
+
+        function loadActiveMemo() {
+            const editorBlock = document.getElementById('memo-editor-block');
+            if(!activeFolderName || !memoData[activeFolderName]) { clearEditor(editorBlock); return; }
+
+            const currentMemo = memoData[activeFolderName].memos.find(m => m.id === activeMemoId);
+            if(!currentMemo) { clearEditor(editorBlock); return; }
+
+            editorBlock.style.opacity = "1";
+            editorBlock.style.pointerEvents = "auto";
+            
+            document.getElementById('edit-memo-title').value = currentMemo.title;
+            document.getElementById('edit-memo-body').value = currentMemo.body;
+            document.getElementById('edit-memo-date').innerText = `수정일자: ${currentMemo.date}`;
+            document.getElementById('edit-memo-color').value = memoData[activeFolderName].color || "#34c759";
+        }
+
+        function clearEditor(block) {
+            block.style.opacity = "0.3"; block.style.pointerEvents = "none";
+            document.getElementById('edit-memo-title').value = ''; document.getElementById('edit-memo-body').value = '';
+            document.getElementById('edit-memo-date').innerText = '수납된 세부 메모를 선택해주세요.';
+        }
+
+        function updateActiveFolderColor(newColor) {
+            if(activeFolderName && memoData[activeFolderName]) {
+                memoData[activeFolderName].color = newColor;
+                saveMemos(); renderMemoStructure();
+            }
+        }
+
+        function updateFolderColorDirect(folderName, newColor) {
+            memoData[folderName].color = newColor;
+            saveMemos(); renderMemoStructure();
+            if(activeFolderName === folderName) { document.getElementById('edit-memo-color').value = newColor; }
+        }
+
+        function updateMemoTitle(val) {
+            if(!activeFolderName) return;
+            const memo = memoData[activeFolderName].memos.find(m => m.id === activeMemoId);
+            if(memo) { memo.title = val; saveMemos(); renderMemoStructure(); }
+        }
+
+        function updateMemoBody(val) {
+            if(!activeFolderName) return;
+            const memo = memoData[activeFolderName].memos.find(m => m.id === activeMemoId);
+            if(memo) { memo.body = val; saveMemos(); renderMemoStructure(); }
+        }
+
+        function deleteMemo() {
+            if(!activeFolderName || !activeMemoId) return;
+            if(confirm("이 세부 메모를 파일 틀 안에서 영구 삭제할까요?")) {
+                memoData[activeFolderName].memos = memoData[activeFolderName].memos.filter(m => m.id !== activeMemoId);
+                const remaining = memoData[activeFolderName].memos;
+                activeMemoId = remaining.length > 0 ? remaining[0].id : null;
+                saveMemos(); renderMemoStructure(); loadActiveMemo();
+            }
+        }
+
+        function deleteMemoFolder(folderName) {
+            if(confirm(`'${folderName}' 파일 틀 전체를 삭제할까요?`)) {
+                delete memoData[folderName];
+                const keys = Object.keys(memoData);
+                activeFolderName = keys.length > 0 ? keys[0] : null;
+                activeMemoId = (activeFolderName && memoData[activeFolderName].memos.length > 0) ? memoData[activeFolderName].memos[0].id : null;
+                saveMemos(); renderMemoStructure(); loadActiveMemo();
+            }
+        }
+
+        function saveMemos() { localStorage.setItem('ecodudy_v9_memo_folders', JSON.stringify(memoData)); }
+        function formatDate(dateObj) { return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`; }
+    </script>
+</body>
+</html>
